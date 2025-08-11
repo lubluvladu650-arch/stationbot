@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Конечная Остановка</title>
+    <link href="https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #00001a; /* deep space blue-black */
+            color: #ffffff;
+            font-family: 'PT Sans', sans-serif;
+            margin: 0;
+            padding: 20px;
+            position: relative;
+        }
+        canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: -1;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: linear-gradient(to bottom, rgba(0, 20, 60, 0.8), rgba(0, 0, 30, 0.7)); /* gradient dark blue */
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 0 30px rgba(135, 206, 235, 0.4); /* soft sky blue glow */
+        }
+        .search-form {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .search-input {
+            width: 80%;
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #87ceeb;
+            border-radius: 5px;
+            background: rgba(135, 206, 235, 0.1);
+            color: #ffffff;
+        }
+        .search-button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background: #87ceeb;
+            border: none;
+            border-radius: 5px;
+            color: #00001a;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        .search-button:hover {
+            background: #add8e6;
+        }
+        .error-message {
+            color: #ff0000;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .fixed-top {
+            background: rgba(0, 0, 30, 0.95); /* darker blue */
+            padding: 20px;
+            border-bottom: 3px solid #87ceeb; /* light sky blue border */
+            border-radius: 10px 10px 0 0;
+            margin-bottom: 20px;
+        }
+        .fixed-top h2 {
+            margin: 0 0 15px 0;
+            color: #add8e6; /* light blue */
+            font-size: 24px;
+            text-align: center;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+        .box {
+            border: 1px solid #87ceeb; /* light sky blue border */
+            padding: 15px;
+            border-radius: 10px;
+            background: rgba(135, 206, 235, 0.1); /* faint sky blue tint */
+            box-shadow: 0 0 15px rgba(135, 206, 235, 0.3);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .box:hover {
+            transform: scale(1.02);
+            box-shadow: 0 0 25px rgba(135, 206, 235, 0.5);
+        }
+        .box strong {
+            color: #add8e6; /* light blue for labels */
+            font-size: 18px;
+        }
+        details {
+            margin-top: 30px;
+            background: rgba(135, 206, 235, 0.15);
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid #87ceeb;
+            transition: background 0.3s ease, box-shadow 0.3s ease;
+        }
+        details:hover {
+            background: rgba(135, 206, 235, 0.25);
+            box-shadow: 0 0 20px rgba(135, 206, 235, 0.3);
+        }
+        summary {
+            cursor: pointer;
+            font-weight: bold;
+            color: #87ceeb; /* sky blue for summary */
+            font-size: 20px;
+        }
+        .doc {
+            margin-bottom: 25px;
+            padding: 15px;
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.4);
+            border-left: 4px solid #add8e6;
+            transition: background 0.3s ease;
+        }
+        .doc:hover {
+            background: rgba(0, 0, 0, 0.5);
+        }
+        .field {
+            margin: 8px 0;
+            font-size: 16px;
+        }
+        .key {
+            color: #add8e6; /* light blue for keys */
+            font-weight: bold;
+        }
+        .value {
+            color: #ffffff; /* white for values */
+        }
+        .subfields {
+            margin-left: 25px;
+            border-left: 2px solid #87ceeb;
+            padding-left: 15px;
+        }
+        .subkey {
+            color: #b0e0e6; /* powder blue for subkeys */
+            font-weight: bold;
+        }
+        .valuelist {
+            margin: 0;
+            padding-left: 25px;
+            color: #ffffff;
+            list-style-type: circle;
+        }
+        .valuelist li {
+            margin-bottom: 8px;
+        }
+        #results {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="stars"></canvas>
+    <div class="container">
+        <div class="search-form">
+            <input type="text" id="query" class="search-input" placeholder="Введите запрос для поиска">
+            <button onclick="performSearch()" class="search-button">Запустить поиск</button>
+        </div>
+        <div id="error" class="error-message"></div>
+        <div id="results">
+            <div class="fixed-top">
+                <h2>Установочные Данные</h2>
+                <div class="grid">
+                    <div class="box"><strong>ФИО</strong><br><span id="fios"></span></div>
+                    <div class="box"><strong>Дата Рождения</strong><br><span id="births"></span></div>
+                    <div class="box"><strong>Электронная Почта</strong><br><span id="emails"></span></div>
+                    <div class="box"><strong>Номер Телефона</strong><br><span id="phones"></span></div>
+                </div>
+            </div>
+            <div id="accordions"></div>
+        </div>
+    </div>
+    <script>
+        const API_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjcmVhdGVkX2F0IjoxNzUzOTQ1NTA4LCJhcHBfaWQiOjE3NTM4Mzk5MjN9.T89FR0JNw0WicrIHv8zLyTyzTN4K5_NleLF560ZzK6k';
+        const API_BASE_URL = 'https://api.usersbox.ru/v1/';
+        // Для простоты используем capitalize для полей; добавьте fetch для /lang/ru если нужно
+        const lang_map = {};
+        // Аналогично для sources_map
+
+        // Анимация звёзд (как в боте)
+        var canvas = document.getElementById('stars');
+        var ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        var stars = [];
+        for (var i = 0; i < 100; i++) {
+            stars.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                radius: Math.random() * 2 + 0.5,
+                vx: (Math.random() - 0.5) * 2,
+                vy: (Math.random() - 0.5) * 2,
+                life: Math.random() * 20 + 10,
+                maxLife: Math.random() * 20 + 10
+            });
+        }
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            stars.forEach(function(s) {
+                var alpha = s.life / s.maxLife;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, ' + alpha + ')';
+                ctx.fill();
+                s.x += s.vx;
+                s.y += s.vy;
+                s.life -= 0.1;
+                if (s.life <= 0 || s.x < 0 || s.x > canvas.width || s.y < 0 || s.y > canvas.height) {
+                    s.x = Math.random() * canvas.width;
+                    s.y = Math.random() * canvas.height;
+                    s.life = s.maxLife;
+                }
+            });
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+        // Функция поиска (как в боте)
+        async function performSearch() {
+            const query = document.getElementById('query').value.trim();
+            const errorDiv = document.getElementById('error');
+            errorDiv.innerHTML = '';
+            if (query.length < 5) {
+                errorDiv.innerHTML = 'Запрос не может составлять менее 5 символов! ❌';
+                return;
+            }
+
+            const url = `${API_BASE_URL}search?q=${encodeURIComponent(query)}`;
+            const headers = { 'Authorization': API_TOKEN };
+
+            try {
+                const response = await fetch(url, { headers });
+                if (!response.ok) throw new Error('Ошибка API');
+                const search_data = await response.json();
+                if (search_data.status !== 'success') throw new Error('Ошибка статуса');
+                const data = search_data.data;
+                if (data.count === 0) {
+                    errorDiv.innerHTML = 'Ничего не найдено! 😔';
+                    return;
+                }
+
+                // Агрегация данных (как в боте)
+                let fios = new Set();
+                let births = new Set();
+                let emails = new Set();
+                let phones = new Set();
+                const field_mappings = {
+                    'fio_fields': ['full_name', 'name', 'fio', 'first_name', 'last_name', 'middle_name'],
+                    'birth_fields': ['birth_date', 'birthday', 'dob'],
+                    'email_fields': ['email', 'mail'],
+                    'phone_fields': ['phone', 'telephone', 'tel', 'mobile']
+                };
+
+                data.items.forEach(source_item => {
+                    source_item.hits.items.forEach(doc => {
+                        let fio_parts = [];
+                        field_mappings.fio_fields.forEach(field => {
+                            if (doc[field]) fio_parts.push(doc[field]);
+                        });
+                        if (fio_parts.length) fios.add(fio_parts.join(' ').trim());
+
+                        field_mappings.birth_fields.forEach(field => {
+                            if (doc[field]) births.add(doc[field]);
+                        });
+
+                        field_mappings.email_fields.forEach(field => {
+                            if (doc[field]) emails.add(doc[field]);
+                        });
+
+                        field_mappings.phone_fields.forEach(field => {
+                            if (doc[field]) phones.add(doc[field]);
+                        });
+                    });
+                });
+
+                // Отображение агрегированных данных
+                document.getElementById('fios').innerHTML = Array.from(fios).join('<br>') || 'Не найдено';
+                document.getElementById('births').innerHTML = Array.from(births).join('<br>') || 'Не найдено';
+                document.getElementById('emails').innerHTML = Array.from(emails).join('<br>') || 'Не найдено';
+                document.getElementById('phones').innerHTML = Array.from(phones).join('<br>') || 'Не найдено';
+
+                // Генерация аккордеонов (как в боте)
+                let accordions = '';
+                data.items.forEach(source_item => {
+                    const source = source_item.source;
+                    const key = `${source.database}/${source.collection}`;
+                    const title = key; // Используем key, если нет sources_map
+                    const hits = source_item.hits;
+                    accordions += `<details><summary>${title} (${hits.count} записей)</summary>`;
+                    hits.items.forEach(doc => {
+                        accordions += docToHtml(doc);
+                    });
+                    accordions += '</details>';
+                });
+                document.getElementById('accordions').innerHTML = accordions;
+                document.getElementById('results').style.display = 'block';
+            } catch (error) {
+                errorDiv.innerHTML = 'Ошибка при поиске данных! Попробуйте позже. ⚠️';
+            }
+        }
+
+        // Функция для рендера документа (как в боте, без _id и _score)
+        function docToHtml(doc) {
+            let html = '<div class="doc">';
+            Object.keys(doc).sort().forEach(key => {
+                if (key === '_id' || key === '_score') return;
+                if (typeof doc[key] === 'object' && doc[key] !== null && '$oid' in doc[key]) return;
+                const nice_key = (lang_map[key] || key.charAt(0).toUpperCase() + key.slice(1));
+                const value = doc[key];
+                if (typeof value === 'object' && value !== null) {
+                    if (Array.from(value).length) { // Array
+                        html += `<div class="field"><span class="key">${nice_key}:</span><ul class="valuelist">`;
+                        value.forEach(item => html += `<li>${item}</li>`);
+                        html += '</ul></div>';
+                    } else { // Object
+                        html += `<div class="field"><span class="key">${nice_key}:</span><div class="subfields">`;
+                        Object.keys(value).sort().forEach(sk => {
+                            if (sk === '_id' || sk === '_score') return;
+                            if (typeof value[sk] === 'object' && value[sk] !== null && '$oid' in value[sk]) return;
+                            const nice_sk = (lang_map[sk] || sk.charAt(0).toUpperCase() + sk.slice(1));
+                            html += `<div class="subfield"><span class="subkey">${nice_sk}:</span> <span class="value">${value[sk]}</span></div>`;
+                        });
+                        html += '</div></div>';
+                    }
+                } else {
+                    html += `<div class="field"><span class="key">${nice_key}:</span> <span class="value">${value}</span></div>`;
+                }
+            });
+            html += '</div>';
+            return html;
+        }
+    </script>
+</body>
+</html>
